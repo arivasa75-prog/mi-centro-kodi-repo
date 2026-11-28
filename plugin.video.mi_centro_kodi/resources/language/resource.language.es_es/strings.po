@@ -1,0 +1,65 @@
+msgid ""
+msgstr ""
+"Language: es_ES\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "#30000"
+msgid "Conexión IPTV"
+msgstr "Conexión IPTV"
+
+msgctxt "#30001"
+msgid "Dirección del servidor"
+msgstr "Dirección del servidor"
+
+msgctxt "#30002"
+msgid "Usuario"
+msgstr "Usuario"
+
+msgctxt "#30003"
+msgid "Contraseña"
+msgstr "Contraseña"
+
+msgctxt "#30004"
+msgid "Datos de acceso"
+msgstr "Datos de acceso"
+
+msgctxt "#30005"
+msgid "Servicios"
+msgstr "Servicios"
+
+msgctxt "#30006"
+msgid "AllDebrid"
+msgstr "AllDebrid"
+
+msgctxt "#30007"
+msgid "Clave de acceso AllDebrid"
+msgstr "Clave de acceso AllDebrid"
+
+msgctxt "#30008"
+msgid "Real-Debrid"
+msgstr "Real-Debrid"
+
+msgctxt "#30009"
+msgid "Identificador de aplicación autorizado"
+msgstr "Identificador de aplicación autorizado"
+
+msgctxt "#30010"
+msgid "Identificador de cliente"
+msgstr "Identificador de cliente"
+
+msgctxt "#30011"
+msgid "Clave privada del cliente"
+msgstr "Clave privada del cliente"
+
+msgctxt "#30012"
+msgid "Token de acceso"
+msgstr "Token de acceso"
+
+msgctxt "#30013"
+msgid "Token de renovación"
+msgstr "Token de renovación"
+
+msgctxt "#30014"
+msgid "Caducidad del token"
+msgstr "Caducidad del token"
