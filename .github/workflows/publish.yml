@@ -31,7 +31,7 @@ jobs:
           ET.parse("repository.micentro/addon.xml")
           PY
 
-      - name: Build ZIP files and repository index
+      - name: Build ZIP files and Kodi-browsable indexes
         run: |
           mkdir -p site/repository.micentro site/plugin.video.mi_centro_kodi
           (cd plugin.video.mi_centro_kodi && zip -qr ../site/plugin.video.mi_centro_kodi/plugin.video.mi_centro_kodi-0.3.0.zip .)
@@ -40,18 +40,35 @@ jobs:
           import hashlib
           import xml.etree.ElementTree as ET
           from pathlib import Path
-          files = [
+
+          addons = [
               Path("plugin.video.mi_centro_kodi/addon.xml"),
               Path("repository.micentro/addon.xml"),
           ]
           root = ET.Element("addons")
-          for path in files:
+          for path in addons:
               root.append(ET.parse(path).getroot())
           ET.indent(root, space="  ")
           data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
           Path("site/addons.xml").write_bytes(data)
           Path("site/addons.xml.md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
-          Path("site/index.html").write_text("""<!doctype html><html lang="es"><meta charset="utf-8"><title>Mi Centro Kodi</title><h1>Repositorio Mi Centro Kodi</h1><p><a href="repository.micentro/repository.micentro-1.0.0.zip">Instalar repositorio Mi Centro Kodi</a></p><p><a href="plugin.video.mi_centro_kodi/plugin.video.mi_centro_kodi-0.3.0.zip">Complemento Mi Centro Kodi 0.3.0</a></p><p><a href="addons.xml">Índice de complementos</a></p></html>""", encoding="utf-8")
+
+          # Kodi's HTTP directory reader requires each link's visible name
+          # to match the final path component in href.
+          Path("site/index.html").write_text(
+              '<!doctype html><html><head><meta charset="utf-8"><title>Mi Centro Kodi</title></head><body>'
+              '<a href="repository.micentro/">repository.micentro/</a><br>'
+              '<a href="plugin.video.mi_centro_kodi/">plugin.video.mi_centro_kodi/</a><br>'
+              '<a href="addons.xml">addons.xml</a><br>'
+              '</body></html>', encoding="utf-8")
+          Path("site/repository.micentro/index.html").write_text(
+              '<!doctype html><html><body>'
+              '<a href="repository.micentro-1.0.0.zip">repository.micentro-1.0.0.zip</a>'
+              '</body></html>', encoding="utf-8")
+          Path("site/plugin.video.mi_centro_kodi/index.html").write_text(
+              '<!doctype html><html><body>'
+              '<a href="plugin.video.mi_centro_kodi-0.3.0.zip">plugin.video.mi_centro_kodi-0.3.0.zip</a>'
+              '</body></html>', encoding="utf-8")
           PY
 
       - name: Configure Pages
