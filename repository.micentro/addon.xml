@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<addon id="repository.micentro" name="Repositorio Mi Centro Kodi" version="1.0.0" provider-name="arivasa75-prog">
+  <extension point="xbmc.addon.repository" name="Repositorio Mi Centro Kodi">
+    <dir>
+      <info compressed="false">https://arivasa75-prog.github.io/mi-centro-kodi-repo/addons.xml</info>
+      <checksum>https://arivasa75-prog.github.io/mi-centro-kodi-repo/addons.xml.md5</checksum>
+      <datadir zip="true">https://arivasa75-prog.github.io/mi-centro-kodi-repo/</datadir>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="es_ES">Repositorio oficial de Mi Centro Kodi</summary>
+    <description lang="es_ES">Actualizaciones del complemento Mi Centro Kodi.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <website>https://github.com/arivasa75-prog/mi-centro-kodi-repo</website>
+    <source>https://github.com/arivasa75-prog/mi-centro-kodi-repo</source>
+  </extension>
+</addon>
