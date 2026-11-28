@@ -1,0 +1,78 @@
+name: Build and publish Kodi repository
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate add-on
+        run: |
+          python -m py_compile plugin.video.mi_centro_kodi/main.py
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          ET.parse("plugin.video.mi_centro_kodi/addon.xml")
+          ET.parse("plugin.video.mi_centro_kodi/resources/settings.xml")
+          ET.parse("repository.micentro/addon.xml")
+          PY
+
+      - name: Build ZIP files and repository index
+        run: |
+          mkdir -p site
+          cd plugin.video.mi_centro_kodi
+          zip -qr ../site/plugin.video.mi_centro_kodi-0.3.0.zip .
+          cd ..
+          cd repository.micentro
+          zip -qr ../site/repository.micentro-1.0.0.zip .
+          cd ..
+          python - <<'PY'
+          import hashlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          files = [
+              Path("plugin.video.mi_centro_kodi/addon.xml"),
+              Path("repository.micentro/addon.xml"),
+          ]
+          root = ET.Element("addons")
+          for path in files:
+              root.append(ET.parse(path).getroot())
+          ET.indent(root, space="  ")
+          data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+          Path("site/addons.xml").write_bytes(data)
+          Path("site/addons.xml.md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
+          Path("site/index.html").write_text("""<!doctype html><html lang="es"><meta charset="utf-8"><title>Mi Centro Kodi</title><h1>Repositorio Mi Centro Kodi</h1><p><a href="repository.micentro-1.0.0.zip">Instalar repositorio Mi Centro Kodi</a></p><p><a href="plugin.video.mi_centro_kodi-0.3.0.zip">Complemento Mi Centro Kodi 0.3.0</a></p><p><a href="addons.xml">Índice de complementos</a></p></html>""", encoding="utf-8")
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
