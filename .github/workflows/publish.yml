@@ -30,16 +30,12 @@ jobs:
 
           plugin = Path("plugin.video.mi_centro_kodi")
           repository = Path("repository.micentro")
-
-          # Check syntax using Kodi 21's Python 3.8 grammar without writing
-          # bytecode into the folder that will be packaged.
           source = (plugin / "main.py").read_text(encoding="utf-8")
           ast.parse(source, filename="main.py", feature_version=(3, 8))
 
           plugin_xml = ET.parse(plugin / "addon.xml").getroot()
           repo_xml = ET.parse(repository / "addon.xml").getroot()
           ET.parse(plugin / "resources/settings.xml")
-
           assert plugin_xml.get("id") == "plugin.video.mi_centro_kodi"
           assert repo_xml.get("id") == "repository.micentro"
           assert plugin_xml.find("./requires/import[@addon='xbmc.python']") is not None
@@ -54,7 +50,7 @@ jobs:
           print("Validación de metadatos y sintaxis para Kodi 21 superada.")
           PY
 
-      - name: Build ZIP files and Kodi-browsable indexes
+      - name: Build correctly structured ZIP files
         run: |
           python - <<'PY'
           import hashlib
@@ -83,21 +79,24 @@ jobs:
                       relative = path.relative_to(source)
                       if "__pycache__" in relative.parts or path.suffix == ".pyc":
                           continue
-                      archive.write(path, relative.as_posix())
+                      # Kodi ZIP installation requires the add-on ID directory
+                      # as the top-level directory inside the archive.
+                      archive.write(path, (Path(expected_id) / relative).as_posix())
               with zipfile.ZipFile(destination) as archive:
                   names = set(archive.namelist())
-                  assert "addon.xml" in names, "addon.xml no está en la raíz del ZIP"
-                  assert not any(name.startswith(expected_id + "/") for name in names)
-                  manifest = ET.fromstring(archive.read("addon.xml"))
+                  expected_manifest = expected_id + "/addon.xml"
+                  assert expected_manifest in names, "Falta " + expected_manifest
+                  assert "addon.xml" not in names, "addon.xml no puede quedar suelto en la raíz"
+                  manifest = ET.fromstring(archive.read(expected_manifest))
                   assert manifest.get("id") == expected_id
                   assert not any("__pycache__" in name or name.endswith(".pyc") for name in names)
                   assert archive.testzip() is None, "ZIP dañado"
-                  print("ZIP validado:", destination, "archivos:", len(names))
+                  print("ZIP validado:", destination, "archivos:", len(names),
+                        "manifiesto:", expected_manifest)
 
           make_zip(plugin, plugin_out / f"{plugin_id}-{plugin_version}.zip", plugin_id)
           make_zip(repository, repo_out / f"{repo_id}-{repo_version}.zip", repo_id)
 
-          # Serve the add-on icon separately for Kodi repository artwork.
           (plugin_out / "icon.png").write_bytes((plugin / "icon.png").read_bytes())
 
           addons = [plugin / "addon.xml", repository / "addon.xml"]
