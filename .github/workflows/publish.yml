@@ -21,53 +21,107 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate add-on
+      - name: Validate add-ons for Kodi 21
         run: |
-          python -m py_compile plugin.video.mi_centro_kodi/main.py
           python - <<'PY'
+          import ast
           import xml.etree.ElementTree as ET
-          ET.parse("plugin.video.mi_centro_kodi/addon.xml")
-          ET.parse("plugin.video.mi_centro_kodi/resources/settings.xml")
-          ET.parse("repository.micentro/addon.xml")
+          from pathlib import Path
+
+          plugin = Path("plugin.video.mi_centro_kodi")
+          repository = Path("repository.micentro")
+
+          # Check syntax using Kodi 21's Python 3.8 grammar without writing
+          # bytecode into the folder that will be packaged.
+          source = (plugin / "main.py").read_text(encoding="utf-8")
+          ast.parse(source, filename="main.py", feature_version=(3, 8))
+
+          plugin_xml = ET.parse(plugin / "addon.xml").getroot()
+          repo_xml = ET.parse(repository / "addon.xml").getroot()
+          ET.parse(plugin / "resources/settings.xml")
+
+          assert plugin_xml.get("id") == "plugin.video.mi_centro_kodi"
+          assert repo_xml.get("id") == "repository.micentro"
+          assert plugin_xml.find("./requires/import[@addon='xbmc.python']") is not None
+          assert repo_xml.find("./requires/import[@addon='xbmc.addon']") is not None
+
+          repo_dir = repo_xml.find("./extension[@point='xbmc.addon.repository']/dir")
+          assert repo_dir is not None
+          for required in ("info", "checksum", "datadir", "artdir", "hashes"):
+              assert repo_dir.find(required) is not None, "Falta el campo Kodi: " + required
+          assert (plugin / "icon.png").is_file()
+          assert (plugin / "resources/language/resource.language.es_es/strings.po").is_file()
+          print("Validación de metadatos y sintaxis para Kodi 21 superada.")
           PY
 
       - name: Build ZIP files and Kodi-browsable indexes
         run: |
-          mkdir -p site/repository.micentro site/plugin.video.mi_centro_kodi
-          (cd plugin.video.mi_centro_kodi && zip -qr ../site/plugin.video.mi_centro_kodi/plugin.video.mi_centro_kodi-0.3.0.zip .)
-          (cd repository.micentro && zip -qr ../site/repository.micentro/repository.micentro-1.0.0.zip .)
           python - <<'PY'
           import hashlib
+          import zipfile
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          addons = [
-              Path("plugin.video.mi_centro_kodi/addon.xml"),
-              Path("repository.micentro/addon.xml"),
-          ]
+          plugin = Path("plugin.video.mi_centro_kodi")
+          repository = Path("repository.micentro")
+          site = Path("site")
+          plugin_xml = ET.parse(plugin / "addon.xml").getroot()
+          repo_xml = ET.parse(repository / "addon.xml").getroot()
+          plugin_id, plugin_version = plugin_xml.get("id"), plugin_xml.get("version")
+          repo_id, repo_version = repo_xml.get("id"), repo_xml.get("version")
+
+          plugin_out = site / plugin_id
+          repo_out = site / repo_id
+          plugin_out.mkdir(parents=True, exist_ok=True)
+          repo_out.mkdir(parents=True, exist_ok=True)
+
+          def make_zip(source, destination, expected_id):
+              with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                  for path in sorted(source.rglob("*")):
+                      if not path.is_file():
+                          continue
+                      relative = path.relative_to(source)
+                      if "__pycache__" in relative.parts or path.suffix == ".pyc":
+                          continue
+                      archive.write(path, relative.as_posix())
+              with zipfile.ZipFile(destination) as archive:
+                  names = set(archive.namelist())
+                  assert "addon.xml" in names, "addon.xml no está en la raíz del ZIP"
+                  assert not any(name.startswith(expected_id + "/") for name in names)
+                  manifest = ET.fromstring(archive.read("addon.xml"))
+                  assert manifest.get("id") == expected_id
+                  assert not any("__pycache__" in name or name.endswith(".pyc") for name in names)
+                  assert archive.testzip() is None, "ZIP dañado"
+                  print("ZIP validado:", destination, "archivos:", len(names))
+
+          make_zip(plugin, plugin_out / f"{plugin_id}-{plugin_version}.zip", plugin_id)
+          make_zip(repository, repo_out / f"{repo_id}-{repo_version}.zip", repo_id)
+
+          # Serve the add-on icon separately for Kodi repository artwork.
+          (plugin_out / "icon.png").write_bytes((plugin / "icon.png").read_bytes())
+
+          addons = [plugin / "addon.xml", repository / "addon.xml"]
           root = ET.Element("addons")
           for path in addons:
               root.append(ET.parse(path).getroot())
           ET.indent(root, space="  ")
           data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-          Path("site/addons.xml").write_bytes(data)
-          Path("site/addons.xml.md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
+          (site / "addons.xml").write_bytes(data)
+          (site / "addons.xml.md5").write_text(hashlib.md5(data).hexdigest(), encoding="ascii")
 
-          # Kodi's HTTP directory reader requires each link's visible name
-          # to match the final path component in href.
-          Path("site/index.html").write_text(
+          (site / "index.html").write_text(
               '<!doctype html><html><head><meta charset="utf-8"><title>Mi Centro Kodi</title></head><body>'
-              '<a href="repository.micentro/">repository.micentro/</a><br>'
-              '<a href="plugin.video.mi_centro_kodi/">plugin.video.mi_centro_kodi/</a><br>'
-              '<a href="addons.xml">addons.xml</a><br>'
-              '</body></html>', encoding="utf-8")
-          Path("site/repository.micentro/index.html").write_text(
+              f'<a href="{repo_id}/">{repo_id}/</a><br>'
+              f'<a href="{plugin_id}/">{plugin_id}/</a><br>'
+              '<a href="addons.xml">addons.xml</a><br></body></html>', encoding="utf-8")
+          (repo_out / "index.html").write_text(
               '<!doctype html><html><body>'
-              '<a href="repository.micentro-1.0.0.zip">repository.micentro-1.0.0.zip</a>'
+              f'<a href="{repo_id}-{repo_version}.zip">{repo_id}-{repo_version}.zip</a>'
               '</body></html>', encoding="utf-8")
-          Path("site/plugin.video.mi_centro_kodi/index.html").write_text(
+          (plugin_out / "index.html").write_text(
               '<!doctype html><html><body>'
-              '<a href="plugin.video.mi_centro_kodi-0.3.0.zip">plugin.video.mi_centro_kodi-0.3.0.zip</a>'
+              f'<a href="{plugin_id}-{plugin_version}.zip">{plugin_id}-{plugin_version}.zip</a>'
+              '<br><a href="icon.png">icon.png</a>'
               '</body></html>', encoding="utf-8")
           PY
 
